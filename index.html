@@ -115,5 +115,29 @@ function addPost(){
   document.getElementById('postText').value='';
 }
 </script>
+  
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+  import { getAuth } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+  import { getFirestore } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDKolpOgArNWETii4DWgnzv574F-nT2pOI",
+    authDomain: "joelpost-5b6b5.firebaseapp.com",
+    projectId: "joelpost-5b6b5",
+    storageBucket: "joelpost-5b6b5.firebasestorage.app",
+    messagingSenderId: "494602826926",
+    appId: "1:494602826926:web:3aad10196e983e7dee693f",
+    measurementId: "G-7K275DDGV2"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+
+  window.joelFirebase = { app, auth, db };
+  console.log("JoelPost ist mit Firebase verbunden!");
+</script>
+
 </body>
 </html>
