@@ -39,14 +39,28 @@ footer{text-align:center;color:#777;padding:30px}
   <button onclick="showPage('home')">🏠 Start</button>
   <button onclick="showPage('profile')">👤 Profil</button>
   <button onclick="showPage('messages')">✉️ Nachrichten</button>
+  <button onclick="showPage('account')">🔐 Konto</button>
 </nav>
 
 <main>
-<section id="home">
+<section id="account">
+  <div class="card">
+    <h2>🔐 Willkommen bei JoelPost</h2>
+    <p class="muted">Registriere dich oder melde dich an.</p>
+    <input id="accountName" placeholder="Benutzername">
+    <input id="accountPassword" type="password" placeholder="Passwort">
+    <button class="primary" onclick="register()">Konto erstellen</button>
+    <button onclick="login()" style="width:100%;margin-top:8px">Anmelden</button>
+    <p id="accountMessage" class="muted"></p>
+    <button id="logoutButton" onclick="logout()" class="hidden">Abmelden</button>
+  </div>
+</section>
+
+<section id="home" class="hidden">
   <div class="card">
     <h2>Willkommen bei JoelPost! 👋</h2>
     <p class="muted">Teile deine Gedanken mit der Community.</p>
-    <input id="username" placeholder="Dein Anzeigename">
+    <input id="username" placeholder="Dein Anzeigename" readonly>
     <textarea id="postText" placeholder="Was möchtest du posten?"></textarea>
     <button class="primary" onclick="addPost()">Beitrag veröffentlichen ✦</button>
   </div>
@@ -59,85 +73,197 @@ footer{text-align:center;color:#777;padding:30px}
     <h2>👤 Mein Profil</h2>
     <div class="profile">
       <div class="avatar">J</div>
-      <div><strong>JoelPost Mitglied</strong><div class="muted">Dein Profilbereich</div></div>
+      <div><strong id="profileName">JoelPost Mitglied</strong>
+      <div class="muted">Dein Profilbereich</div></div>
     </div>
-    <p class="muted">Dein persönliches Profil wird später mit deinem Benutzerkonto verbunden.</p>
   </div>
 </section>
 
 <section id="messages" class="hidden">
   <div class="card">
     <h2>✉️ Private Nachrichten</h2>
-    <p class="muted">Hier entsteht dein privater Nachrichtenbereich.</p>
-    <p>Die Nachrichtenfunktion wird im nächsten Schritt mit Firebase verbunden.</p>
+    <p class="muted">Die Nachrichtenfunktion wird später ergänzt.</p>
   </div>
 </section>
 </main>
 
 <footer>JoelPost © 2026 · Deine Community</footer>
 
-<script>
-function showPage(page){
-  ['home','profile','messages'].forEach(id=>{
-    document.getElementById(id).classList.toggle('hidden',id!==page);
-  });
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import {
+  getAuth, createUserWithEmailAndPassword,
+  signInWithEmailAndPassword, signOut, onAuthStateChanged,
+  deleteUser
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import {
+  getFirestore, doc, getDoc, runTransaction, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDKolpOgArNWETii4DWgnzv574F-nT2pOI",
+  authDomain: "joelpost-5b6b5.firebaseapp.com",
+  projectId: "joelpost-5b6b5",
+  storageBucket: "joelpost-5b6b5.firebasestorage.app",
+  messagingSenderId: "494602826926",
+  appId: "1:494602826926:web:3aad10196e983e7dee693f",
+  measurementId: "G-7K275DDGV2"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+let currentName = "";
+
+function message(text){
+  document.getElementById("accountMessage").textContent = text;
 }
 
-function addPost(){
-  const name=document.getElementById('username').value.trim();
-  const content=document.getElementById('postText').value.trim();
-  if(!name||!content){
-    alert('Bitte gib deinen Namen und einen Beitrag ein.');
+function usernameEmail(name){
+  return name.toLowerCase() + "@joelpost-login.invalid";
+}
+
+window.register = async function(){
+  const name = document.getElementById("accountName").value.trim();
+  const password = document.getElementById("accountPassword").value;
+
+  if(!/^[a-zA-Z0-9_]{3,20}$/.test(name)){
+    message("Benutzername: 3 bis 20 Zeichen, nur Buchstaben, Zahlen und _.");
     return;
   }
-  const card=document.createElement('div');
-  card.className='card';
-  const heading=document.createElement('strong');
-  heading.textContent='👤 '+name;
-  const post=document.createElement('div');
-  post.className='post';
-  post.textContent=content;
-  const comments=document.createElement('div');
-  const commentInput=document.createElement('input');
-  commentInput.placeholder='Kommentar schreiben...';
-  const commentButton=document.createElement('button');
-  commentButton.textContent='Kommentieren';
-  commentButton.onclick=()=>{
-    if(!commentInput.value.trim())return;
-    const c=document.createElement('div');
-    c.className='comment';
-    c.textContent=commentInput.value.trim();
+  if(!/^(?=(?:.*[a-zA-Z0-9]){4,})(?=.*[^a-zA-Z0-9])\S+$/.test(password)){
+    message("Passwort: mindestens 4 Buchstaben/Zahlen und 1 Sonderzeichen.");
+    return;
+  }
+
+  let credential;
+  try{
+    credential = await createUserWithEmailAndPassword(
+      auth, usernameEmail(name), password
+    );
+
+    const usernameRef = doc(db,"usernames",name.toLowerCase());
+
+    await runTransaction(db,async(transaction)=>{
+      const existing = await transaction.get(usernameRef);
+      if(existing.exists()) throw new Error("NAME_EXISTS");
+      transaction.set(usernameRef,{
+        uid: credential.user.uid,
+        username: name,
+        createdAt: serverTimestamp()
+      });
+    });
+
+    message("Konto erstellt! Du bist angemeldet.");
+  }catch(error){
+    if(credential?.user){
+      try{await deleteUser(credential.user);}catch(e){}
+    }
+    message(error.message === "NAME_EXISTS"
+      ? "Dieser Benutzername ist bereits vergeben."
+      : "Registrierung fehlgeschlagen: " + error.message);
+  }
+};
+
+window.login = async function(){
+  const name = document.getElementById("accountName").value.trim();
+  const password = document.getElementById("accountPassword").value;
+
+  if(!name || !password){
+    message("Bitte Benutzername und Passwort eingeben.");
+    return;
+  }
+
+  try{
+    const usernameRef = doc(db,"usernames",name.toLowerCase());
+    const usernameDoc = await getDoc(usernameRef);
+
+    if(!usernameDoc.exists()){
+      message("Benutzername nicht gefunden.");
+      return;
+    }
+
+    await signInWithEmailAndPassword(auth,usernameEmail(name),password);
+    message("Du bist angemeldet!");
+  }catch(error){
+    message("Anmeldung fehlgeschlagen. Bitte Daten prüfen.");
+  }
+};
+
+window.logout = async function(){
+  await signOut(auth);
+  message("Du wurdest abgemeldet.");
+};
+
+onAuthStateChanged(auth,(user)=>{
+  const account = document.getElementById("account");
+  const logoutButton = document.getElementById("logoutButton");
+
+  if(user){
+    getDoc(doc(db,"usernames",user.email.split("@")[0])).then((snapshot)=>{
+      currentName = snapshot.exists() ? snapshot.data().username : "";
+      document.getElementById("username").value = currentName;
+      document.getElementById("profileName").textContent = currentName;
+      account.classList.add("hidden");
+      logoutButton.classList.remove("hidden");
+      showPage("home");
+    }).catch(()=>message("Benutzerprofil konnte nicht geladen werden."));
+  }else{
+    currentName = "";
+    account.classList.remove("hidden");
+    logoutButton.classList.add("hidden");
+    showPage("account");
+  }
+});
+
+window.showPage = function(page){
+  if(page !== "account" && !auth.currentUser){
+    message("Bitte melde dich zuerst an.");
+    page = "account";
+  }
+  ["home","profile","messages","account"].forEach(id=>{
+    document.getElementById(id).classList.toggle("hidden",id!==page);
+  });
+};
+
+window.addPost = function(){
+  if(!auth.currentUser){
+    message("Bitte zuerst anmelden.");
+    return;
+  }
+  const content = document.getElementById("postText").value.trim();
+  if(!content){
+    alert("Bitte einen Beitrag eingeben.");
+    return;
+  }
+
+  const card = document.createElement("div");
+  card.className = "card";
+  const heading = document.createElement("strong");
+  heading.textContent = "👤 " + currentName;
+  const post = document.createElement("div");
+  post.className = "post";
+  post.textContent = content;
+
+  const comments = document.createElement("div");
+  const commentInput = document.createElement("input");
+  commentInput.placeholder = "Kommentar schreiben...";
+  const commentButton = document.createElement("button");
+  commentButton.textContent = "Kommentieren";
+  commentButton.onclick = ()=>{
+    if(!commentInput.value.trim()) return;
+    const c = document.createElement("div");
+    c.className = "comment";
+    c.textContent = commentInput.value.trim();
     comments.appendChild(c);
-    commentInput.value='';
+    commentInput.value = "";
   };
+
   card.append(heading,post,commentInput,commentButton,comments);
-  document.getElementById('feed').prepend(card);
-  document.getElementById('postText').value='';
-}
+  document.getElementById("feed").prepend(card);
+  document.getElementById("postText").value = "";
+};
 </script>
-  
-<script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-  import { getAuth } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-  import { getFirestore } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-
-  const firebaseConfig = {
-    apiKey: "AIzaSyDKolpOgArNWETii4DWgnzv574F-nT2pOI",
-    authDomain: "joelpost-5b6b5.firebaseapp.com",
-    projectId: "joelpost-5b6b5",
-    storageBucket: "joelpost-5b6b5.firebasestorage.app",
-    messagingSenderId: "494602826926",
-    appId: "1:494602826926:web:3aad10196e983e7dee693f",
-    measurementId: "G-7K275DDGV2"
-  };
-
-  const app = initializeApp(firebaseConfig);
-  const auth = getAuth(app);
-  const db = getFirestore(app);
-
-  window.joelFirebase = { app, auth, db };
-  console.log("JoelPost ist mit Firebase verbunden!");
-</script>
-
 </body>
 </html>
