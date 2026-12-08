@@ -1,0 +1,119 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JoelPost</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101116;color:#f5f5f7;font-family:Arial,sans-serif}
+header{background:#191a22;padding:18px 20px;border-bottom:1px solid #30313b;position:sticky;top:0}
+.logo{font-size:27px;font-weight:bold;color:#8b7cff}
+.logo span{color:white}
+nav{display:flex;gap:10px;overflow-x:auto;padding:12px;background:#191a22}
+button{background:#292a36;color:white;border:0;border-radius:10px;padding:12px 16px;font-size:15px;cursor:pointer}
+button:hover{background:#49445f}
+main{max-width:650px;margin:20px auto;padding:0 14px}
+.card{background:#1b1c25;border:1px solid #30313b;border-radius:15px;padding:18px;margin-bottom:16px}
+h2{font-size:20px;margin-top:0}
+.muted{color:#999ba9;font-size:13px}
+input,textarea{width:100%;background:#111219;border:1px solid #393a46;border-radius:10px;padding:13px;color:white;font-size:15px;margin:8px 0}
+textarea{min-height:90px;resize:vertical}
+.primary{background:#705cf5;width:100%;font-weight:bold}
+.post{white-space:pre-wrap;line-height:1.5;margin:15px 0}
+.comment{background:#242530;padding:10px;border-radius:9px;margin-top:8px}
+.profile{display:flex;align-items:center;gap:12px}
+.avatar{width:43px;height:43px;border-radius:50%;background:#705cf5;display:grid;place-items:center;font-size:20px;font-weight:bold}
+.hidden{display:none}
+footer{text-align:center;color:#777;padding:30px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Joel<span>Post</span> ✦</div>
+  <div class="muted">Deine Community</div>
+</header>
+
+<nav>
+  <button onclick="showPage('home')">🏠 Start</button>
+  <button onclick="showPage('profile')">👤 Profil</button>
+  <button onclick="showPage('messages')">✉️ Nachrichten</button>
+</nav>
+
+<main>
+<section id="home">
+  <div class="card">
+    <h2>Willkommen bei JoelPost! 👋</h2>
+    <p class="muted">Teile deine Gedanken mit der Community.</p>
+    <input id="username" placeholder="Dein Anzeigename">
+    <textarea id="postText" placeholder="Was möchtest du posten?"></textarea>
+    <button class="primary" onclick="addPost()">Beitrag veröffentlichen ✦</button>
+  </div>
+  <h2>📰 Neuigkeiten</h2>
+  <div id="feed"></div>
+</section>
+
+<section id="profile" class="hidden">
+  <div class="card">
+    <h2>👤 Mein Profil</h2>
+    <div class="profile">
+      <div class="avatar">J</div>
+      <div><strong>JoelPost Mitglied</strong><div class="muted">Dein Profilbereich</div></div>
+    </div>
+    <p class="muted">Dein persönliches Profil wird später mit deinem Benutzerkonto verbunden.</p>
+  </div>
+</section>
+
+<section id="messages" class="hidden">
+  <div class="card">
+    <h2>✉️ Private Nachrichten</h2>
+    <p class="muted">Hier entsteht dein privater Nachrichtenbereich.</p>
+    <p>Die Nachrichtenfunktion wird im nächsten Schritt mit Firebase verbunden.</p>
+  </div>
+</section>
+</main>
+
+<footer>JoelPost © 2026 · Deine Community</footer>
+
+<script>
+function showPage(page){
+  ['home','profile','messages'].forEach(id=>{
+    document.getElementById(id).classList.toggle('hidden',id!==page);
+  });
+}
+
+function addPost(){
+  const name=document.getElementById('username').value.trim();
+  const content=document.getElementById('postText').value.trim();
+  if(!name||!content){
+    alert('Bitte gib deinen Namen und einen Beitrag ein.');
+    return;
+  }
+  const card=document.createElement('div');
+  card.className='card';
+  const heading=document.createElement('strong');
+  heading.textContent='👤 '+name;
+  const post=document.createElement('div');
+  post.className='post';
+  post.textContent=content;
+  const comments=document.createElement('div');
+  const commentInput=document.createElement('input');
+  commentInput.placeholder='Kommentar schreiben...';
+  const commentButton=document.createElement('button');
+  commentButton.textContent='Kommentieren';
+  commentButton.onclick=()=>{
+    if(!commentInput.value.trim())return;
+    const c=document.createElement('div');
+    c.className='comment';
+    c.textContent=commentInput.value.trim();
+    comments.appendChild(c);
+    commentInput.value='';
+  };
+  card.append(heading,post,commentInput,commentButton,comments);
+  document.getElementById('feed').prepend(card);
+  document.getElementById('postText').value='';
+}
+</script>
+</body>
+</html>
